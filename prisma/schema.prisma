@@ -1,0 +1,121 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Organization {
+  id        String   @id @default(uuid())
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users       User[]
+  jobs        Job[]
+  invitations Invitation[]
+}
+
+model User {
+  id             String   @id @default(uuid())
+  email          String   @unique
+  passwordHash   String
+  fullName       String
+  role           String   @default("admin") // admin | recruiter
+  organizationId String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  jobAccess    JobAccess[]
+  notes        Note[]
+  activities   Activity[]   @relation("ActivityPerformer")
+}
+
+model Job {
+  id             String   @id @default(uuid())
+  title          String
+  department     String
+  organizationId String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  jobAccess    JobAccess[]
+  candidates   Candidate[]
+  invitations  Invitation[]
+}
+
+model JobAccess {
+  id        String   @id @default(uuid())
+  userId    String
+  jobId     String
+  grantedBy String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+  job  Job  @relation(fields: [jobId], references: [id])
+
+  @@unique([userId, jobId])
+}
+
+model Invitation {
+  id             String   @id @default(uuid())
+  email          String
+  token          String   @unique
+  jobId          String?
+  organizationId String
+  invitedBy      String
+  expiresAt      DateTime
+  accepted       Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  job          Job?         @relation(fields: [jobId], references: [id])
+  organization Organization @relation(fields: [organizationId], references: [id])
+}
+
+model Candidate {
+  id        String   @id @default(uuid())
+  name      String
+  email     String
+  phone     String?
+  location  String?
+  linkedin  String?
+  resumeUrl String?
+  stage     String   @default("applied")
+  jobId     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  job        Job        @relation(fields: [jobId], references: [id])
+  notes      Note[]
+  activities Activity[]
+
+  @@unique([email, jobId])
+}
+
+model Note {
+  id          String   @id @default(uuid())
+  content     String
+  candidateId String
+  authorId    String
+  createdAt   DateTime @default(now())
+
+  candidate Candidate @relation(fields: [candidateId], references: [id])
+  author    User      @relation(fields: [authorId], references: [id])
+}
+
+model Activity {
+  id          String   @id @default(uuid())
+  type        String
+  description String
+  candidateId String
+  performedBy String
+  metadata    String?
+  createdAt   DateTime @default(now())
+
+  candidate Candidate @relation(fields: [candidateId], references: [id])
+  performer User      @relation("ActivityPerformer", fields: [performedBy], references: [id])
+}
